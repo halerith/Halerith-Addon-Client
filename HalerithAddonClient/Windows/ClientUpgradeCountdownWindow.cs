@@ -13,10 +13,12 @@ public sealed class ClientUpgradeCountdownWindow : Window
 {
     private readonly CancellationTokenSource _cancel = new();
     private readonly TextBlock _countdown;
+    private readonly bool _downloadPage;
     private readonly Button _cancelButton;
 
-    public ClientUpgradeCountdownWindow(string version)
+    public ClientUpgradeCountdownWindow(string version, bool downloadPage = false)
     {
+        _downloadPage = downloadPage;
         Title = "Halerith Addon Client update";
         Width = 440;
         SizeToContent = SizeToContent.Height;
@@ -36,7 +38,7 @@ public sealed class ClientUpgradeCountdownWindow : Window
                 new TextBlock
                 {
                     Text = $"Halerith Addon Client {version} is available."
-                        + (PlatformServices.Current.Updates.UsesExternalUpdateFeed ? "" : " The update has been downloaded and is ready to install."),
+                        + (downloadPage ? " The update helper is missing. The download page will open in your browser." : PlatformServices.Current.Updates.UsesExternalUpdateFeed ? "" : " The update has been downloaded and is ready to install."),
                     FontSize = 14,
                     TextWrapping = TextWrapping.Wrap,
                 },
@@ -65,17 +67,17 @@ public sealed class ClientUpgradeCountdownWindow : Window
         _cancelButton.Focus();
         var proceed = await ClientUpgradeCountdown.RunAsync(seconds =>
         {
-            var action = PlatformServices.Current.Updates.UsesExternalUpdateFeed
+            var action = _downloadPage ? "Opening the download page" : PlatformServices.Current.Updates.UsesExternalUpdateFeed
                 ? "Opening the macOS updater" : "Launching upgrade";
             _countdown.Text = $"{action} in {seconds} second{(seconds == 1 ? "" : "s")}…";
         }, _cancel.Token);
         if (proceed && IsVisible) Close(true);
     }
 
-    public static async Task<bool> ConfirmAsync(Window owner, string version, CancellationToken cancellationToken = default)
+    public static async Task<bool> ConfirmAsync(Window owner, string version, CancellationToken cancellationToken = default, bool downloadPage = false)
     {
         if (cancellationToken.IsCancellationRequested || !owner.IsVisible) return false;
-        var window = new ClientUpgradeCountdownWindow(version);
+        var window = new ClientUpgradeCountdownWindow(version, downloadPage);
         using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() =>
         {
             if (window.IsVisible) window.Cancel();

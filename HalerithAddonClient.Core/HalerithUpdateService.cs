@@ -51,6 +51,7 @@ public sealed class HalerithUpdateService : IDisposable
         {
             Version = result.Version,
             DownloadUrl = result.DownloadUrl,
+            ReleasePageUrl = result.ReleasePageUrl,
             Filename = result.Filename,
             PackageType = result.PackageType,
             Sha256 = result.Sha256,
@@ -167,6 +168,7 @@ public sealed class HalerithUpdateService : IDisposable
         [JsonPropertyName("file_available")] public bool FileAvailable { get; init; }
         [JsonPropertyName("version")] public string? Version { get; init; }
         [JsonPropertyName("download_url")] public string? DownloadUrl { get; init; }
+        [JsonPropertyName("release_page_url")] public string? ReleasePageUrl { get; init; }
         [JsonPropertyName("appcast_url")] public string? AppcastUrl { get; init; }
         [JsonPropertyName("filename")] public string? Filename { get; init; }
         [JsonPropertyName("package_type")] public string? PackageType { get; init; }

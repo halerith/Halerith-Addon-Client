@@ -136,10 +136,11 @@ public static class UpdateCoordinator
 
         if (OperatingSystem.IsWindows())
         {
-            if (packageExtension != ".zip" || string.IsNullOrWhiteSpace(update.Version))
-                throw new InvalidDataException("A Windows update requires a versioned ZIP package.");
-            WindowsUpdateTrust.ExtractPackage(packagePath, stageDir);
-            using var verified = WindowsUpdateTrust.VerifyAndLock(stageDir, update.Version,
+            if (packageExtension != ".msi" || string.IsNullOrWhiteSpace(update.Version))
+                throw new InvalidDataException("A Windows update requires a versioned MSI package.");
+            var stagedMsi = Path.Combine(stageDir, packageFileName);
+            File.Copy(packagePath, stagedMsi);
+            using var verified = WindowsUpdateTrust.VerifyMsi(stagedMsi, update.Version,
                 System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString());
         }
         else
@@ -193,14 +194,14 @@ public static class UpdateCoordinator
     private static string ResolvePackageExtension(HealthLauncherInfo update)
     {
         var packageType = (update.PackageType ?? "").Trim().TrimStart('.').ToLowerInvariant();
-        if (packageType is "zip" or "dmg" or "tgz" or "deb")
+        if (packageType is "msi" or "zip" or "dmg" or "tgz" or "deb")
             return "." + packageType;
 
         var filename = update.Filename;
         if (!string.IsNullOrWhiteSpace(filename))
         {
             var extension = Path.GetExtension(filename.Trim()).ToLowerInvariant();
-            if (extension is ".zip" or ".dmg" or ".tgz" or ".deb")
+            if (extension is ".msi" or ".zip" or ".dmg" or ".tgz" or ".deb")
                 return extension;
         }
 

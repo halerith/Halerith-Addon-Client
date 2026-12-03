@@ -187,6 +187,7 @@ public sealed class HealthGameEndpoint
 public sealed class HealthServerIconInfo
 {
     [JsonPropertyName("download_url")] public string? DownloadUrl { get; set; }
+    [JsonPropertyName("release_page_url")] public string? ReleasePageUrl { get; set; }
     [JsonPropertyName("path")] public string? Path { get; set; }
     [JsonPropertyName("filename")] public string? Filename { get; set; }
     [JsonPropertyName("sha256")] public string? Sha256 { get; set; }
@@ -199,6 +200,7 @@ public sealed class HealthServerIconInfo
 /// </summary>
 public sealed class HealthLauncherInfo
 {
+    [JsonPropertyName("release_page_url")] public string? ReleasePageUrl { get; set; }
     /// <summary>The version string of the installer currently hosted by Halerith.</summary>
     [JsonPropertyName("version")] public string? Version { get; set; }
 

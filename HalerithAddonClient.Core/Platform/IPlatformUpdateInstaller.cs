@@ -25,72 +25,37 @@ internal sealed class WindowsUpdateInstaller : IPlatformUpdateInstaller
 {
     public string Platform => "windows";
     public string Architecture => PlatformServices.ResolveArchitecture();
-    public string ExpectedPackageExtension => ".zip";
+    public string ExpectedPackageExtension => ".msi";
     public bool UsesExternalUpdateFeed => false;
-
-    public Task<bool> CheckForUpdatesAsync(HealthLauncherInfo? launcher, string? relaunchArgs, CancellationToken ct)
-        => Task.FromResult(false);
+    public Task<bool> CheckForUpdatesAsync(HealthLauncherInfo? launcher, string? relaunchArgs, CancellationToken ct) => Task.FromResult(false);
 
     public async Task<bool> InstallAsync(StagedUpdatePackage package, CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(package.ExpectedVersion))
-            throw new InvalidDataException("The Windows update has no verified release version.");
-        var installedVersion = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
-        var verified = await Task.Run(() => WindowsUpdateTrust.VerifyAndLock(
-            package.StageDirectory, package.ExpectedVersion, installedVersion), ct).ConfigureAwait(false);
-        try
-        {
-            ct.ThrowIfCancellationRequested();
-            var installerPath = Path.Combine(package.StageDirectory, "Install.exe");
-            if (!File.Exists(installerPath))
-                throw new FileNotFoundException("Update package did not contain Install.exe.", installerPath);
-
-            var argParts = new List<string>
-            {
-                "-update",
-                "--parentPid", QuoteArg(package.ParentProcessId),
-                "--expectedVersion", QuoteArg(package.ExpectedVersion)
-            };
-
-            if (!string.IsNullOrWhiteSpace(package.RelaunchArgs))
-            {
-                argParts.Add("--relaunchArgs");
-                argParts.Add(QuoteArg(package.RelaunchArgs.Trim()));
-            }
-
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = installerPath,
-                    Arguments = string.Join(' ', argParts),
-                    WorkingDirectory = package.StageDirectory,
-                    UseShellExecute = true,
-                    Verb = "runas"
-                }
-            };
-
-            if (!process.Start())
-                throw new InvalidOperationException("Failed to start Install.exe -update.");
-
-            // Keep validated files immutable until the helper exits or this process exits.
-            // The elevated helper acquires its own locks before waiting for our exit.
-            _ = ReleaseAfterExitAsync(process, verified);
-            return true;
-        }
-        catch { verified.Dispose(); throw; }
+        var helper = Path.Combine(PlatformServices.Current.Paths.InstallDirectory, WindowsUpdateTrust.HelperName);
+        using var helperLock = WindowsUpdateTrust.VerifyHelper(helper);
+        var files = Directory.GetFiles(package.StageDirectory, "*.msi");
+        if (files.Length != 1 || package.ExpectedVersion is null) throw new InvalidDataException("Expected one versioned MSI.");
+        using var msiLock = WindowsUpdateTrust.VerifyMsi(files[0], package.ExpectedVersion,
+            System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString());
+        var helperCopy = Path.Combine(package.StageDirectory, WindowsUpdateTrust.HelperName);
+        File.Copy(helper, helperCopy, true);
+        using var copyLock = WindowsUpdateTrust.VerifyHelper(helperCopy);
+        var pipeName = "HalerithUpdate-" + Guid.NewGuid().ToString("N");
+        using var pipe = new System.IO.Pipes.NamedPipeServerStream(pipeName, System.IO.Pipes.PipeDirection.In,
+            1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous | System.IO.Pipes.PipeOptions.CurrentUserOnly);
+        var info = new ProcessStartInfo(helperCopy) { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var arg in new[] { "coordinate", files[0], package.ExpectedVersion, package.ParentProcessId, pipeName, package.RelaunchArgs ?? "" })
+            info.ArgumentList.Add(arg);
+        using var process = Process.Start(info) ?? throw new IOException("Unable to start the update helper.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(3));
+        var connection = pipe.WaitForConnectionAsync(timeout.Token);
+        var exited = process.WaitForExitAsync(timeout.Token);
+        if (await Task.WhenAny(connection, exited).ConfigureAwait(false) != connection) return false;
+        await connection.ConfigureAwait(false);
+        using var reader = new StreamReader(pipe);
+        return await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false) == "ready";
     }
-
-    private static async Task ReleaseAfterExitAsync(Process process, IDisposable verified)
-    {
-        try { await process.WaitForExitAsync().ConfigureAwait(false); }
-        catch (InvalidOperationException) { }
-        finally { verified.Dispose(); process.Dispose(); }
-    }
-
-    private static string QuoteArg(string value)
-        => $"\"{value.Replace("\"", "\\\"")}\"";
 }
 
 internal sealed class MacUpdateInstaller : IPlatformUpdateInstaller

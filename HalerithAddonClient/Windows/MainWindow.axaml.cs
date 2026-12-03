@@ -218,7 +218,7 @@ public partial class MainWindow : Window
             _preparedUpdate = prepared;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                _upgradeButton.Content = $"Upgrade to {prepared.Version}";
+                _upgradeButton.Content = prepared.DownloadPage is not null ? $"Download {prepared.Version}" : $"Upgrade to {prepared.Version}";
                 _upgradeButton.IsVisible = true;
                 _upgradeButton.IsEnabled = true;
             });
@@ -244,7 +244,7 @@ public partial class MainWindow : Window
 
         try
         {
-            if (!await ClientUpgradeCountdownWindow.ConfirmAsync(this, _preparedUpdate.Version))
+            if (!await ClientUpgradeCountdownWindow.ConfirmAsync(this, _preparedUpdate.Version, downloadPage: _preparedUpdate.DownloadPage is not null))
                 return;
 
             _upgradeButton.Content = "Upgrading...";
@@ -289,7 +289,7 @@ public partial class MainWindow : Window
         _upgradeButton.IsEnabled = true;
         _upgradeButton.Content = _preparedUpdate is null
             ? "Upgrade"
-            : $"Upgrade to {_preparedUpdate.Version}";
+            : _preparedUpdate.DownloadPage is not null ? $"Download {_preparedUpdate.Version}" : $"Upgrade to {_preparedUpdate.Version}";
     }
 
     /// <summary>

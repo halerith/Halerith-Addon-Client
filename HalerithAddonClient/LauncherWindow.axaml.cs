@@ -1190,7 +1190,7 @@ public partial class LauncherWindow : Window
             relaunchArgs: "-launch",
             message => LauncherLogger.Info(message, EventIds.Launcher.StepStarted),
             cts.Token,
-            (prepared, token) => ClientUpgradeCountdownWindow.ConfirmAsync(this, prepared.Version, token));
+            (prepared, token) => ClientUpgradeCountdownWindow.ConfirmAsync(this, prepared.Version, token, prepared.DownloadPage is not null));
 
         if (!started)
             return false;

@@ -8,7 +8,8 @@ public static class HalerithSelfUpdateRunner
     public sealed record PreparedUpdate(
         HealthLauncherInfo Launcher,
         StagedUpdatePackage? Package,
-        string? RelaunchArgs)
+        string? RelaunchArgs,
+        string? DownloadPage = null)
     {
         public string Version => string.IsNullOrWhiteSpace(Launcher.Version)
             ? "new version"
@@ -49,6 +50,8 @@ public static class HalerithSelfUpdateRunner
             }
 
             var version = launcher.Version ?? "new version";
+            if (ClientUpdateFallback.NeedsDownloadPage())
+                return new PreparedUpdate(launcher, null, relaunchArgs, ClientUpdateFallback.ResolvePage(launcher));
             if (PlatformServices.Current.Updates.UsesExternalUpdateFeed)
             {
                 // Sparkle owns its download cache; clear any non-Sparkle staging.
@@ -86,6 +89,12 @@ public static class HalerithSelfUpdateRunner
 
     public static Task<bool> InstallPreparedAsync(PreparedUpdate update, CancellationToken ct)
     {
+        if (update.DownloadPage is not null)
+        {
+            ct.ThrowIfCancellationRequested();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(update.DownloadPage) { UseShellExecute = true });
+            return Task.FromResult(false); // Browser fallback leaves the Client and game launch running.
+        }
         if (PlatformServices.Current.Updates.UsesExternalUpdateFeed)
             return PlatformServices.Current.Updates.CheckForUpdatesAsync(update.Launcher, update.RelaunchArgs, ct);
 

@@ -25,7 +25,7 @@ dotnet build HalerithAddonClient/HalerithAddonClient.csproj -c Debug -f net10.0-
 dotnet build HalerithAddonClient/HalerithAddonClient.csproj -c Debug -f net10.0
 ```
 
-These commands produce development builds from the Client source alone. Official signed and packaged releases use private installer, migrator and Linux DEB helper projects outside this source folder. Building the source does not provide Halerith signing credentials or access to managed content beyond what your authenticated Minecraft account is authorized to receive.
+These commands produce development builds from the Client source alone. Official MSI, DEB and DMG releases use private packaging and Windows/Linux update helper projects outside this source folder. Source builds without a helper open the offered release download page instead of installing updates automatically. Official signed packages are available from the Halerith portal and GitHub Releases. Building the source does not provide Halerith signing credentials or access to managed content beyond what your authenticated Minecraft account is authorized to receive.
 
 CurseForge access for local instances is optional. When a build has no embedded CurseForge API key, enter your own key under **Settings → Application → CurseForge API Key**. Without a key, CurseForge search and update checks are unavailable; existing verified files remain playable, and already resolved pack files can still be installed through their exact CurseForge file page and a hash-verified manual import. A newly imported CurseForge pack cannot resolve its referenced files until a key is available. Modrinth and Halerith-managed server access do not use this key.
 
